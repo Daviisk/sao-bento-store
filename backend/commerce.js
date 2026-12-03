@@ -75,17 +75,22 @@ export function createCommerce({store,config}){
    }
   }
   if(catalogChanged)await tx.put('settings','catalog',products);
-  const done=await tx.get('settings',catalogPriceMigration);
-  if(!done){
+  const newPriceMigration='dobroes-thickness-and-stones-2026-12';
+  if(!(await tx.get('settings',newPriceMigration))){
    let changed=false;
    for(const p of products){
-    if((p.productId==='produto_01'||p.productId==='produto_02')&&p.priceCents!==10000){
-     p.priceCents=10000;changed=true;
-    }
+    if(p.productId==='produto_01'||p.productId==='produto_02'){
+     p.priceCents=7490;
+     p.optionGroups=(p.optionGroups||[]).filter(g=>g.name!=='Espessura');
+     p.optionGroups.push({id:'espessura',name:'Espessura',options:['6 mm','8 mm','10 mm']});
+     changed=true;
+    }else if(/pedra/i.test([p.name,p.category,p.material].join(' '))){p.priceCents=3990;changed=true;}
    }
    if(changed)await tx.put('settings','catalog',products);
-   await tx.put('settings',catalogPriceMigration,{completedAt:new Date().toISOString()});
+   await tx.put('settings',newPriceMigration,{completedAt:new Date().toISOString()});
   }
+  const done=await tx.get('settings',catalogPriceMigration);
+  if(!done)await tx.put('settings',catalogPriceMigration,{completedAt:new Date().toISOString()});
   return products;
  };
  function checkToken(o,token){if(!o||typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)||!timingSafeEqual(Buffer.from(hash(token)),Buffer.from(o.tokenHash)))fail(404,'order_not_found','Link privado inválido.');}
@@ -107,8 +112,15 @@ export function createCommerce({store,config}){
    const rawOptions=raw.options===undefined?{}:raw.options;if(!plain(rawOptions))fail(400,'invalid_options','Opções do produto inválidas.');
    const options={};for(const group of p.optionGroups||[]){const selected=rawOptions[group.name];if(typeof selected!=='string'||!group.options.includes(selected))fail(400,'invalid_options','Escolha uma opção válida em '+group.name+'.');options[group.name]=selected;}
    if(Object.keys(rawOptions).some(name=>!(p.optionGroups||[]).some(group=>group.name===name)))fail(400,'invalid_options','Uma opção enviada não pertence ao produto.');
-   const subtotal=p.priceCents*raw.quantity;total+=subtotal;
-   return {productId:p.productId,name:p.name,variantId:v.id,variantLabel:v.label,options,quantity:raw.quantity,unitPrice:p.priceCents,subtotal,engravingNotes,front,back};
+   let unitPrice=p.priceCents;
+   if(p.productId==='produto_01'||p.productId==='produto_02'){
+    const thickness=options['Espessura'];
+    const prices={'6 mm':7490,'8 mm':8990,'10 mm':11990};
+    if(!Object.hasOwn(prices,thickness))fail(400,'invalid_options','Escolha a espessura do dobrão.');
+    unitPrice=prices[thickness];
+   }
+   const subtotal=unitPrice*raw.quantity;total+=subtotal;
+   return {productId:p.productId,name:p.name,variantId:v.id,variantLabel:v.label,options,quantity:raw.quantity,unitPrice,subtotal,engravingNotes,front,back};
   });
   if(total>100000000)fail(400,'total_limit','Valor acima do limite.');
   return {items,total};
