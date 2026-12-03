@@ -16,7 +16,7 @@ function extractOrdersPix(remote){
 export const statusLabels={requested:'Pedido recebido',awaiting_art:'Aguardando arte',art_approved:'Arte aprovada',production:'Em produção',shipped:'Enviado',delivered:'Entregue',cancelled:'Cancelado'};
 const images=['dobrao-bronze-prof-v2.webp','dobrao-inox-prof-v2.webp','bolsa-couro-prof-v2.webp','bolsa-trio-prof-v2.webp'];
 const galleries=[[],[],['bolsa-couro-lateral-prof-v2.webp','bolsa-couro-verso-prof-v2.webp','bolsa-couro-aberta-prof-v2.webp','bolsa-couro-perspectiva-prof-v2.webp'],['bolsa-trio-aberta-prof-v2.webp','bolsa-trio-verso-prof-v2.webp']];
-export const seedProducts=defaults.map((p,i)=>({...p,category:i<2?'Dobrões':'Bolsas',description:i<2?'Dobrão para berimbau, gravado ou lapidado.':'Bolsa de couro para guardar e transportar seus dobrões.',material:['Bronze','Aço inoxidável','Couro','Couro'][i],dimensions:i===1?'Diâmetro: 38 mm · Espessura: 8 mm':'',image:'/images/'+images[i],gallery:['/images/'+images[i],...galleries[i].map(n=>'/images/'+n)],variants:(i<2?['gravado','lapidado','sem_gravacao']:['padrao']).map(id=>({id,label:id==='padrao'?'Padrão':id==='gravado'?'Gravado':id==='lapidado'?'Lapidado':'Sem gravação',enabled:true}))}));
+export const seedProducts=defaults.map((p,i)=>({...p,category:i<2?'Dobrões':'Bolsas',description:i<2?'Dobrão para berimbau, gravado ou entalhado a laser.':'Bolsa de couro para guardar e transportar seus dobrões.',material:['Bronze','Aço inoxidável','Couro','Couro'][i],dimensions:i===1?'Diâmetro: 38 mm · Espessura: 8 mm':'',image:'/images/'+images[i],gallery:['/images/'+images[i],...galleries[i].map(n=>'/images/'+n)],variants:(i<2?['gravado','lapidado','sem_gravacao']:['padrao']).map(id=>({id,label:id==='padrao'?'Padrão':id==='gravado'?'Gravado':id==='lapidado'?'Entalhado a laser':'Sem gravação',enabled:true}))}));
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
 export function cleanText(v,max=100,required=false){if(typeof v!=='string'||v.length>max||/[<>\x00-\x1f\x7f]/.test(v)||required&&!v.trim())fail(400,'invalid_text','Confira os campos preenchidos.');return v.trim();}
 function contact(raw){if(!plain(raw))fail(400,'invalid_contact','Informe seu contato.');const name=cleanText(raw.name,100,true),phone=cleanText(raw.phone,30,true).replace(/\D/g,'');if(name.length<2||!/^\d{10,13}$/.test(phone))fail(400,'invalid_contact','Informe nome e telefone com DDD.');return {name,phone};}
@@ -75,6 +75,22 @@ export function createCommerce({store,config}){
    }
   }
   if(catalogChanged)await tx.put('settings','catalog',products);
+  const laserLabelMigration='dobroes-laser-label-2026-12';
+  if(!(await tx.get('settings',laserLabelMigration))){
+   let changed=false;
+   for(const p of products){
+    if((p.variants||[]).some(v=>v.id==='lapidado'&&v.label!=='Entalhado a laser')){
+     for(const v of p.variants)if(v.id==='lapidado')v.label='Entalhado a laser';
+     changed=true;
+    }
+    if(typeof p.description==='string'&&p.description.includes('lapidado')){
+     p.description=p.description.replace(/lapidado/gi,'entalhado a laser');
+     changed=true;
+    }
+   }
+   if(changed)await tx.put('settings','catalog',products);
+   await tx.put('settings',laserLabelMigration,{completedAt:new Date().toISOString()});
+  }
   const newPriceMigration='dobroes-thickness-and-stones-2026-12';
   if(!(await tx.get('settings',newPriceMigration))){
    let changed=false;
