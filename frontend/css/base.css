@@ -549,3 +549,6 @@ html[data-theme=dark] .footerSocial .footer-instagram{background:#292318;border-
 @media(max-width:380px){
   #grid .card .price{font-size:13px!important;letter-spacing:-.4px!important}
 }
+
+/* Keep product detail photos sharp; loading state must not blur the source image. */
+#veil .drawer .detailGallery .detailImg{filter:none!important;opacity:1!important;}
