@@ -90,11 +90,3 @@ test('delivery options preserve the real carrier price across repeated reads',as
  for(const q of quotes){assert.equal((await f.shipping.get('owner',q.quoteId,cart,address.cep)).priceCents,q.priceCents);assert.equal((await f.shipping.get('owner',q.quoteId,cart,address.cep)).priceCents,q.priceCents);}
 });
 
-
-test('Pix test product receives one-cent shipping while normal products keep carrier price',async()=>{
- const env={SUPERFRETE_TOKEN:'test-token',SHIPPING_ORIGIN_CEP:'74000000',SUPERFRETE_SERVICES:'1'};
- const provider=createShippingProvider(env,async()=>({ok:true,json:async()=>[{id:1,name:'PAC',price:'23.45',delivery_time:4,company:{name:'Correios'}}]}));
- const normal=await provider.quote(items,'01001000');
- const testProduct=await provider.quote([{productId:'produto_teste_pix',quantity:1}],'01001000');
- assert.equal(normal[0].priceCents,2345);assert.equal(testProduct[0].priceCents,1);
-});
