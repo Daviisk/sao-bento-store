@@ -55,7 +55,7 @@ export function createApp({config,catalog,store,gateway,shipping=createShipping(
   function paidOrderTrackingUrl(orderId){if(trackingSecret.length<16)return '';return `${config.baseURL}/sucesso?orderId=${encodeURIComponent(orderId)}#token=${issueTrackingToken(orderId,trackingSecret)}`;}
   async function notifyAdminSale(order,persistSent,eventName){
     const recipient=String(config.adminEmail||'').trim().toLowerCase();
-    if(!sendConfirmation||!recipient||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient)||order?.adminSaleEmailSentAt)return;
+    if(!sendConfirmation||!recipient||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)||order?.adminSaleEmailSentAt)return;
     try{
       const result=await sendConfirmation({...order,orderId:`${order.orderId}-admin-sale`,status:'paid',paymentConfirmed:true,customer:{...(order.customer||{}),email:recipient},trackingUrl:order.trackingUrl||''});
       if(!result?.id)return;
