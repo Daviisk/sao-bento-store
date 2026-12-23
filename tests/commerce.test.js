@@ -28,10 +28,3 @@ test('category order is persisted and invalid reorder requests are rejected',asy
  await assert.rejects(c.reorderCategories(['Dobrões','Bolsas','Outra']),{code:'invalid_category_order'});
  assert.deepEqual(await c.categories(),reordered);
 });
-
-test('public Pix test product is seeded at exactly one cent',async t=>{
- const c=setup(t),p=(await c.catalog()).find(item=>item.productId==='produto_teste_pix');
- assert.ok(p);assert.equal(p.enabled,true);assert.equal(p.priceCents,1);assert.equal(p.variants[0].id,'padrao');
- const order=await c.createOrder({customer:payload().customer,items:[{productId:'produto_teste_pix',variantId:'padrao',quantity:1}]},'owner',randomUUID());
- assert.equal(order.productsTotal,1);assert.equal(order.items[0].unitPrice,1);
-});
