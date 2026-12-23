@@ -130,11 +130,10 @@ function applyDeliveryLabels(provider){
     async quote(...args){
       const options=await provider.quote(...args);
       if(!Array.isArray(options))fail(502,'shipping_invalid','Não foi possível confirmar o frete.');
-      const pixTestOnly=Array.isArray(args[0])&&args[0].length>0&&args[0].every(item=>item?.productId==='produto_teste_pix');
       return options.map(option=>({
         ...option,
         name:deliveryLabel(option),
-        priceCents:pixTestOnly?1:option.priceCents
+        priceCents:option.priceCents
       }));
     }
   };
