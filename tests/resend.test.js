@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createOrderConfirmationSender} from '../backend/services/resend.js';
+import {createOrderConfirmationSender,createAdminTestEmailSender} from '../backend/services/resend.js';
 
 const order={
  status:'paid',
@@ -54,4 +54,25 @@ test('surfaces Resend failures for retry handling',async()=>{
 
 test('does not create a sender when the API key is absent',()=>{
  assert.equal(createOrderConfirmationSender({apiKey:''}),null);
+});
+
+test('sends a clearly labeled admin test email without creating an order',async()=>{
+ let call;
+ const send=createAdminTestEmailSender({apiKey:'re_test_key',fetchImpl:async(url,options)=>{call={url,options};return {ok:true,status:200,json:async()=>({id:'email_test_123'})};}});
+ const result=await send('Contato@saobentodobroes.com','123e4567-e89b-42d3-a456-426614174000');
+ assert.deepEqual(result,{id:'email_test_123'});
+ const body=JSON.parse(call.options.body);
+ assert.deepEqual(body.to,['contato@saobentodobroes.com']);
+ assert.match(body.subject,/Teste de configuração/);
+ assert.match(body.text,/Nenhum pedido ou cobrança foi criado/);
+ assert.match(body.html,/Nenhum pedido ou cobrança foi criado/);
+ assert.equal(call.options.headers['Idempotency-Key'],'admin-email-test-123e4567-e89b-42d3-a456-426614174000');
+});
+
+test('does not send an admin test email without a valid recipient or API key',async()=>{
+ let calls=0;
+ const send=createAdminTestEmailSender({apiKey:'re_test_key',fetchImpl:async()=>{calls++;return {ok:true,status:200,json:async()=>({id:'email_test_123'})};}});
+ assert.equal(await send('invalid','123e4567-e89b-42d3-a456-426614174000'),null);
+ assert.equal(calls,0);
+ assert.equal(createAdminTestEmailSender({apiKey:''}),null);
 });
