@@ -49,3 +49,25 @@ export function createOrderConfirmationSender({apiKey,from='São Bento Dobrões 
   return {id:payload.id};
  };
 }
+
+export function createAdminTestEmailSender({apiKey,from='São Bento Dobrões <pedidos@saobentodobroes.com>',replyTo='',fetchImpl=globalThis.fetch}={}){
+ if(!apiKey)return null;
+ if(typeof fetchImpl!=='function')throw new TypeError('Fetch indisponível para envio de e-mail.');
+ return async function sendAdminTestEmail(recipient,testId){
+  const to=String(recipient||'').trim().toLowerCase();
+  if(!validEmail(to)||typeof testId!=='string'||!/^[a-f0-9-]{16,64}$/i.test(testId))return null;
+  const subject='Teste de configuração de e-mail — São Bento Dobrões';
+  const text='Este é um e-mail de teste da São Bento Dobrões. O serviço de envio está configurado e conseguiu enviar esta mensagem. Nenhum pedido ou cobrança foi criado.';
+  const html='<div style="font-family:Arial,sans-serif;max-width:560px;margin:24px auto;padding:24px;border:1px solid #e6ddce;border-radius:12px;color:#302719"><p style="font-weight:bold;letter-spacing:1px;color:#8a6b3d">SÃO BENTO · DOBRÕES</p><h2>Teste de e-mail concluído</h2><p>Esta é uma mensagem de teste. O serviço de envio conseguiu encaminhar este e-mail.</p><p><strong>Nenhum pedido ou cobrança foi criado.</strong></p></div>';
+  const response=await fetchImpl('https://api.resend.com/emails',{
+   method:'POST',
+   headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json','Idempotency-Key':`admin-email-test-${testId}`},
+   body:JSON.stringify({from,to:[to],...(replyTo?{reply_to:replyTo}:{}),subject,html,text}),
+   signal:AbortSignal.timeout(10000)
+  });
+  let payload={};try{payload=await response.json();}catch{}
+  if(!response.ok){const error=new Error('Falha ao enviar e-mail de teste pelo Resend.');error.statusCode=response.status;error.code=payload?.name||'resend_error';throw error;}
+  if(typeof payload.id!=='string'||!payload.id)throw new Error('Resend não retornou o identificador do e-mail.');
+  return {id:payload.id};
+ };
+}
