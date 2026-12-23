@@ -119,7 +119,7 @@ export function createCommerce({store,config}){
   const pixTestProductId='produto_teste_pix';
   if(!products.some(p=>p.productId===pixTestProductId)){
    const reference=products.find(p=>p.productId==='produto_01')||products[0];
-   if(reference){products.push({...structuredClone(reference),productId:pixTestProductId,name:'Produto de teste Pix',category:'Acessórios',description:'Produto de teste de pagamento via Pix. Valor promocional de teste: R$ 0,01.',material:'Teste',dimensions:'',optionGroups:[],priceCents:1,enabled:true,variants:[{id:'padrao',label:'Padrão',enabled:true}],maxQuantity:1});catalogChanged=true;}
+   if(reference){products.push({...structuredClone(reference),productId:pixTestProductId,name:'Produto de teste Pix',category:'Acessórios',description:'Produto de teste de pagamento via Pix. Valor promocional de teste: R$ 0,01.',material:'Teste',dimensions:'',optionGroups:[],priceCents:1,enabled:true,variants:[{id:'padrao',label:'Padrão',enabled:true}],maxQuantity:1});catalogChanged=true;await tx.put('settings','catalog',products);}
   }
   const done=await tx.get('settings',catalogPriceMigration);
   if(!done)await tx.put('settings',catalogPriceMigration,{completedAt:new Date().toISOString()});
