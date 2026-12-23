@@ -12,7 +12,7 @@ import {createCommerce,mountCommerce} from './commerce.js';
 import {mountAdmin} from './admin.js';
 import {createOrdersGateway} from './services/mercadopago-orders.js';
 import {WebhookSignatureValidator,InvalidWebhookSignatureError} from 'mercadopago';
-import {createOrderConfirmationSender,createAdminTestEmailSender} from './services/resend.js';
+import {createOrderConfirmationSender} from './services/resend.js';
 import {issueTrackingToken} from './tracking-security.js';
 
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -187,8 +187,7 @@ export function createApp({config,catalog,store,gateway,shipping=createShipping(
     res.status(200).json({received:true});
   });
   mountCommerce(app,{commerce,config,session,mutation,limit,notifyPaidOrder:notifyCommercePaidOrder});
-  const sendAdminTestEmail=createAdminTestEmailSender({apiKey:config.resendApiKey,from:config.resendFromEmail,replyTo:config.resendReplyTo});
-  mountAdmin(app,{config,store,limit,commerce,sendAdminTestEmail});
+  mountAdmin(app,{config,store,limit,commerce});
   app.get('/js/cart.js',(req,res)=>{res.type('application/javascript').send(cartScript);});
   app.get(['/sucesso','/sucesso.html'],(req,res)=>res.sendFile(join(config.frontendPath,'sucesso.html')));
   app.get(['/admin','/admin/'],(req,res)=>res.sendFile(join(config.frontendPath,'admin','index.html')));
