@@ -22,20 +22,12 @@ function publicAdminOrder(order){
   return {supportRequests:order.supportRequests||[],orderId:order.orderId,orderCode:order.orderCode||String(order.orderId).slice(0,8).toUpperCase(),createdAt:order.createdAt,customer:order.customer||null,items:order.items||[],productsTotal:order.productsTotal,total:order.total,currency:order.currency||'BRL',shipping:order.shipping||null,address:order.address||null,status:order.status,paymentProvider:order.paymentProvider||'mercadopago',paymentId:order.paymentId||order.providerOrderId||null,providerStatusDetail:order.providerStatusDetail||'',providerUpdatedAt:order.providerUpdatedAt||null,fulfillmentStatus:order.fulfillmentStatus||'awaiting_payment',fulfillmentHistory:Array.isArray(order.fulfillmentHistory)?order.fulfillmentHistory:[],trackingCode:order.trackingCode||'',adminNotes:order.adminNotes||'',fulfillmentUpdatedAt:order.fulfillmentUpdatedAt||null};
 }
 
-export function mountAdmin(app,{config,store,limit,commerce,sendAdminTestEmail}){
+export function mountAdmin(app,{config,store,limit,commerce}){
   const loginLimit=limit(8,15*60*1000);
   const requireAdmin=async(req,res,next)=>{if(!await validSession(req,config,store))return res.status(401).json({error:'admin_required',message:'Faça login para acessar o painel.'});next();};
   const adminMutation=(req,res,next)=>{if(req.get('origin')!==config.baseURL)fail(403,'origin_forbidden','Origem não permitida.');next();};
 
   app.get('/api/admin/session',async(req,res)=>res.json({configured:config.adminConfigured,authenticated:await validSession(req,config,store)}));
-  app.post('/api/admin/email-test',limit(2,15*60*1000),requireAdmin,adminMutation,async(req,res)=>{
-    if(!sendAdminTestEmail)fail(503,'email_not_configured','O envio de e-mail não está configurado no servidor.');
-    const recipient=String(config.adminEmail||'').trim().toLowerCase();
-    if(!recipient)fail(503,'admin_email_missing','E-mail administrativo não configurado.');
-    const result=await sendAdminTestEmail(recipient,randomUUID());
-    if(!result?.id)fail(503,'email_test_failed','Não foi possível enviar o e-mail de teste.');
-    res.json({sent:true,recipient,emailId:result.id});
-  });
   app.post('/api/admin/login',loginLimit,adminMutation,async(req,res)=>{
     if(!config.adminConfigured)fail(503,'admin_not_configured','Configure o acesso administrativo no servidor.');
     if(!req.is('application/json')||!req.body||(Object.keys(req.body).sort().join(',')!=='email,password'&&Object.keys(req.body).join(',')!=='password')||typeof req.body.password!=='string'||(req.body.email!==undefined&&(typeof req.body.email!=='string'||!equal(req.body.email.trim().toLowerCase(),(config.adminEmail||'contato@saobentodobroes.com')))))fail(400,'invalid_login','Login inválido.');
