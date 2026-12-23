@@ -53,31 +53,55 @@ export function createApp({config,catalog,store,gateway,shipping=createShipping(
   const sendConfirmation=emailSender||createOrderConfirmationSender({apiKey:config.resendApiKey,from:config.resendFromEmail,replyTo:config.resendReplyTo});
   const trackingSecret=String(config.adminSessionSecret?.length>=32?config.adminSessionSecret:config.webhookSecret||'');
   function paidOrderTrackingUrl(orderId){if(trackingSecret.length<16)return '';return `${config.baseURL}/sucesso?orderId=${encodeURIComponent(orderId)}#token=${issueTrackingToken(orderId,trackingSecret)}`;}
-  async function notifyCommercePaidOrder(orderId){
-    if(!sendConfirmation)return;
-    const order=await commerce.db.get('orders',orderId);
-    if(!order?.paymentConfirmed||order.emailConfirmationSentAt||!order.customer?.email)return;
-    const trackingUrl=await commerce.trackingUrl(orderId);
-    if(!trackingUrl){logger.error(JSON.stringify({event:'commerce_tracking_link_missing',orderId}));return;}
+  async function notifyAdminSale(order,persistSent,eventName){
+    const recipient=String(config.adminEmail||'').trim().toLowerCase();
+    if(!sendConfirmation||!recipient||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient)||order?.adminSaleEmailSentAt)return;
     try{
-      const result=await sendConfirmation({...order,status:'paid',trackingUrl,shipping:{name:'Entrega',priceCents:order.shippingCents}});
+      const result=await sendConfirmation({...order,orderId:`${order.orderId}-admin-sale`,status:'paid',paymentConfirmed:true,customer:{...(order.customer||{}),email:recipient},trackingUrl:order.trackingUrl||''});
       if(!result?.id)return;
+      await persistSent(result.id);
+    }catch(error){
+      logger.error(JSON.stringify({event:eventName,orderId:order.orderId,statusCode:Number(error?.statusCode)||0,code:String(error?.code||'resend_error').slice(0,80)}));
+    }
+  }
+  async function notifyCommercePaidOrder(orderId){
+    const order=await commerce.db.get('orders',orderId);
+    if(!order?.paymentConfirmed)return;
+    if(!order.emailConfirmationSentAt&&order.customer?.email&&sendConfirmation){
+      const trackingUrl=await commerce.trackingUrl(orderId);
+      if(!trackingUrl)logger.error(JSON.stringify({event:'commerce_tracking_link_missing',orderId}));
+      else try{
+        const result=await sendConfirmation({...order,status:'paid',trackingUrl,shipping:{name:'Entrega',priceCents:order.shippingCents}});
+        if(result?.id)await commerce.db.transaction(async tx=>{
+          const latest=await tx.get('orders',orderId);
+          if(latest&&!latest.emailConfirmationSentAt){latest.emailConfirmationSentAt=new Date().toISOString();latest.emailConfirmationId=result.id;await tx.put('orders',orderId,latest);}
+        });
+      }catch(error){logger.error(JSON.stringify({event:'commerce_order_confirmation_email_failed',orderId,statusCode:Number(error?.statusCode)||0,code:String(error?.code||'resend_error').slice(0,80)}));}
+    }
+    await notifyAdminSale({...order,trackingUrl:''},async id=>{
       await commerce.db.transaction(async tx=>{
         const latest=await tx.get('orders',orderId);
-        if(latest&&!latest.emailConfirmationSentAt){latest.emailConfirmationSentAt=new Date().toISOString();latest.emailConfirmationId=result.id;await tx.put('orders',orderId,latest);}
+        if(latest&&!latest.adminSaleEmailSentAt){latest.adminSaleEmailSentAt=new Date().toISOString();latest.adminSaleEmailId=id;await tx.put('orders',orderId,latest);}
       });
-    }catch(error){logger.error(JSON.stringify({event:'commerce_order_confirmation_email_failed',orderId,statusCode:Number(error?.statusCode)||0,code:String(error?.code||'resend_error').slice(0,80)}));}
+    },'commerce_admin_sale_email_failed');
   }
   async function notifyPaidOrder(order){
-    if(!sendConfirmation||order?.status!=='paid'||order.emailConfirmationSentAt||!order.customer?.email)return;
-    const trackingUrl=paidOrderTrackingUrl(order.orderId);
-    if(!trackingUrl){logger.error(JSON.stringify({event:'order_confirmation_tracking_link_unavailable',orderId:order.orderId}));return;}
-    try{
-      const result=await sendConfirmation({...order,trackingUrl});
-      if(!result?.id)return;
+    if(order?.status!=='paid')return;
+    if(!order.emailConfirmationSentAt&&order.customer?.email&&sendConfirmation){
+      const trackingUrl=paidOrderTrackingUrl(order.orderId);
+      if(!trackingUrl)logger.error(JSON.stringify({event:'order_confirmation_tracking_link_unavailable',orderId:order.orderId}));
+      else try{
+        const result=await sendConfirmation({...order,trackingUrl});
+        if(result?.id){
+          const latest=await store.get(order.orderId);
+          if(latest&&!latest.emailConfirmationSentAt){latest.emailConfirmationSentAt=new Date().toISOString();latest.emailConfirmationId=result.id;await store.save(latest);}
+        }
+      }catch(error){logger.error(JSON.stringify({event:'order_confirmation_email_failed',orderId:order.orderId,statusCode:Number(error?.statusCode)||0,code:String(error?.code||'resend_error').slice(0,80)}));}
+    }
+    await notifyAdminSale(order,async id=>{
       const latest=await store.get(order.orderId);
-      if(latest&&!latest.emailConfirmationSentAt){latest.emailConfirmationSentAt=new Date().toISOString();latest.emailConfirmationId=result.id;await store.save(latest);}
-    }catch(error){logger.error(JSON.stringify({event:'order_confirmation_email_failed',orderId:order.orderId,statusCode:Number(error?.statusCode)||0,code:String(error?.code||'resend_error').slice(0,80)}));}
+      if(latest&&!latest.adminSaleEmailSentAt){latest.adminSaleEmailSentAt=new Date().toISOString();latest.adminSaleEmailId=id;await store.save(latest);}
+    },'admin_sale_email_failed');
   }
   app.disable('x-powered-by');app.set('trust proxy',config.trustProxy||false);app.set('query parser','simple');
   const html=readFileSync(join(config.frontendPath,'index.html'),'utf8');
