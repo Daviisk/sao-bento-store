@@ -118,6 +118,7 @@
   }catch(err){panelMessage(err.message);if(/login|painel/i.test(err.message))showLogin(err.message);}
  }
  $('#order-detail').addEventListener('click',e=>{const button=e.target.closest('[data-copy]');if(button)copyText(decodeURIComponent(button.dataset.copy),button);});
+ $('#email-test').addEventListener('click',async()=>{const button=$('#email-test');button.disabled=true;panelMessage('Enviando e-mail de teste para Contato@saobentodobroes.com…');try{const result=await api('/api/admin/email-test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});panelMessage('Solicitação aceita pelo servidor de e-mail para '+(result.recipient||'Contato@saobentodobroes.com')+'. Confira a caixa de entrada e o spam.');}catch(err){panelMessage('Falha no teste: '+err.message);}finally{button.disabled=false;}});
  $('#dialog-close').addEventListener('click',()=>$('#order-dialog').close());$('#refresh').addEventListener('click',()=>ordersView.hidden?loadCustomers():loadOrders());
  let timer;$('#search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(loadOrders,250);});for(const id of ['payment-filter','fulfillment-filter','date-from','date-to'])$('#'+id).addEventListener('change',loadOrders);$('#customer-search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(loadCustomers,250);});
  $('#clear-filters').addEventListener('click',()=>{for(const id of ['search','payment-filter','fulfillment-filter','date-from','date-to'])$('#'+id).value='';loadOrders();});
